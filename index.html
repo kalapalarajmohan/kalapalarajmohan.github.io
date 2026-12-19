@@ -559,16 +559,27 @@
   fetch('status.json', { cache: 'no-store' })
     .then(r => { if (!r.ok) throw new Error('not found'); return r.json(); })
     .then(data => {
-      const ago = timeAgo(data.timestamp);
-      const diffMin = (Date.now() - new Date(data.timestamp).getTime()) / 60000;
-      const isStale = diffMin > 15; // no reading in 15+ min = treat as offline
-      dot.className = 'live-dot ' + (isStale ? 'stale' : 'on');
-      text.textContent = isStale
-        ? `Offline — last reading: ${data.status || 'unknown'} (${ago})`
-        : `${data.status || 'unknown'} — last reading ${ago}`;
-      sub.textContent = isStale
-        ? 'No update in the last 15 minutes. Showing the last confirmed reading rather than a live one.'
-        : 'Live, pushed periodically from the device.';
+      const pushMin = (Date.now() - new Date(data.timestamp).getTime()) / 60000;
+      const lastRead = data.last_reading || null;
+      let cls, line, note;
+      if (pushMin > 15) {
+        cls = 'stale';
+        line = 'Offline \u2014 status feed not updating (last push ' + timeAgo(data.timestamp) + ')';
+        note = 'The device that publishes this status has not reported in the last 15 minutes.';
+      } else if (data.status === 'OFFLINE') {
+        cls = 'stale';
+        line = lastRead
+          ? 'Offline \u2014 no sensor data. Last reading ' + timeAgo(lastRead) + ' (' + new Date(lastRead).toDateString() + ')'
+          : 'Offline \u2014 no sensor data';
+        note = 'The sensor is not currently sending data. Showing the last real reading date rather than a live one.';
+      } else {
+        cls = 'on';
+        line = (data.status || 'unknown') + ' \u2014 last reading ' + timeAgo(lastRead || data.timestamp);
+        note = 'Live, pushed periodically from the device.';
+      }
+      dot.className = 'live-dot ' + cls;
+      text.textContent = line;
+      sub.textContent = note;
     })
     .catch(() => {
       dot.className = 'live-dot';
